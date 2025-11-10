@@ -50,8 +50,15 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
             if(!response.ok){
                 throw new Error('Failed to fetch data');
             }
-            const data = (await response.json()) as T;
-            setData(data);
+            const newData = (await response.json()) as T;
+            setData(newData);
+
+            const newCacheEntry: CacheEntry<T> = {
+                data: newData,
+                lastFetched: new Date().getTime(), //현재 시간을 타임스탬프로 저장
+            };
+            localStorage.setItem(storageKey,JSON.stringify(newCacheEntry));
+
         }catch(error){
             setIsError(true);
             console.log(error);
