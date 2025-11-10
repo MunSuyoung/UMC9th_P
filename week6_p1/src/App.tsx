@@ -8,9 +8,13 @@ interface Post{
 }
 
 function App() {
-  const {data,isPending} = useCustomFetch<Post[]>(
+  const {data,isPending,isError} = useCustomFetch<Post[]>(
     'https://jsonplaceholder.typicode.com/posts'
   );
+
+  if(isError){
+    return <div>응 에러야 고쳐</div>;
+  }
 
   if(isPending){
     return <div>Loading...</div>;
