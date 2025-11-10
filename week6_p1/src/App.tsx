@@ -8,14 +8,18 @@ interface Post{
 }
 
 function App() {
-  const {data} = useCustomFetch<Post[]>(
+  const {data,isPending} = useCustomFetch<Post[]>(
     'https://jsonplaceholder.typicode.com/posts'
   );
+
+  if(isPending){
+    return <div>Loading...</div>;
+  }
 
   return(
     <>
     <h1>Tanstack Query</h1>
-    {JSON.stringify(data)}
+    {data?.name}
     </>
   );
 }
