@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const STALE_TIME = 5*60*1_000;
 
@@ -15,7 +15,10 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
 
     const storageKey = useMemo(():string=>url,[url]);
 
-    useEffect(():void=>{
+    const abortController = useRef<AbortController|null>(null);
+
+    useEffect(()=>{
+        abortController.current = new AbortController();
         setIsError(false);
 
         const fetchData = async (): Promise<void> => {
@@ -46,10 +49,14 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
             setIsPending(true);
 
         try{
-            const response = await fetch(url);
+            const response = await fetch(url,{
+                signal:abortController.current?.signal
+            });
+
             if(!response.ok){
                 throw new Error('Failed to fetch data');
             }
+
             const newData = (await response.json()) as T;
             setData(newData);
 
@@ -60,6 +67,11 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
             localStorage.setItem(storageKey,JSON.stringify(newCacheEntry));
 
         }catch(error){
+            if(error instanceof Error && error.name === 'AbortError'){
+                console.log('요청 취소됨',url);
+                return;
+            }
+
             setIsError(true);
             console.log(error);
         }finally{
@@ -69,6 +81,9 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
     
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return ()=>{
+        abortController.current?.abort();
+        };
     }, [url, storageKey]);
 
     return { data, isPending, isError };

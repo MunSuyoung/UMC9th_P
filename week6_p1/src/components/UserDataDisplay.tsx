@@ -28,6 +28,9 @@ export const WelcomeData = () => {
             display: 'flex',
             gap: '10px',
             flexWrap: 'wrap',
+            position: 'fixed',
+            top: 0,
+            right: 0,
           }}
         >
           <button onClick={handleChangeUser}>다른 사용자 불러오기</button>
