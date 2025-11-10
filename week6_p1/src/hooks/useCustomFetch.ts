@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 const STALE_TIME = 5*60*1_000;
 
+const MAX_RETRIES = 3;
+//1초마다 재시도
+const INITIAL_RETRY_DELAY = 1_000;
+
 //로컬스토리지에 저장할 데이터의 구조
 interface CacheEntry<T>{
   data:T;
@@ -17,11 +21,13 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
 
     const abortController = useRef<AbortController|null>(null);
 
+    const retryTimeoutRef = useRef<number|null>(null);
+
     useEffect(()=>{
         abortController.current = new AbortController();
         setIsError(false);
 
-        const fetchData = async (): Promise<void> => {
+        const fetchData = async (currentRetry=0): Promise<void> => {
             const currentTime = new Date().getTime();
             const cachedItem = localStorage.getItem(storageKey);
         //캐시 데이터 확인, 신선도 검증
@@ -71,6 +77,21 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
                 console.log('요청 취소됨',url);
                 return;
             }
+            if(currentRetry < MAX_RETRIES){
+                const retryDelay=INITIAL_RETRY_DELAY * Math.pow(2,currentRetry);
+                console.log(
+                    '재시도, ${currentRetry+1}번째 시도, 대기 시간: ${retryDelay}ms'
+                );
+
+                retryTimeoutRef.current = setTimeout(()=>{
+                    fetchData(currentRetry+1);
+                },retryDelay);
+            } else{
+                setIsError(true);
+                setIsPending(false);
+                console.log('최대 재시도 횟수 초과, 에러 발생',url);
+                return;
+            }
 
             setIsError(true);
             console.log(error);
@@ -83,6 +104,11 @@ export const useCustomFetch = <T>(url:string):{data:T|null,isPending:boolean,isE
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return ()=>{
         abortController.current?.abort();
+
+        if(retryTimeoutRef.current !==null){
+            clearTimeout(retryTimeoutRef.current);
+            retryTimeoutRef.current = null;
+        }
         };
     }, [url, storageKey]);
 
